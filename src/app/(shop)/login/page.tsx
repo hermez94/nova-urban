@@ -68,7 +68,12 @@ function LoginForm() {
                 }
                 const success = await signup(form.email, form.password, form.name);
                 if (success) {
-                    router.push('/profile/add-address?new=true');
+                    // If we have a specific redirect (not the default /profile), use it
+                    if (redirect && redirect !== '/profile') {
+                        router.push(redirect);
+                    } else {
+                        router.push('/profile/add-address?new=true');
+                    }
                 } else {
                     setError('Email already registered');
                 }

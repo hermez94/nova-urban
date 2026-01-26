@@ -14,6 +14,7 @@ model User {
   id        String   @id @default(cuid())
   email     String   @unique
   name      String?
+  phone     String?  @unique
   password  String
   role      String   @default("CUSTOMER") // CUSTOMER, VENDOR, ADMIN
   createdAt DateTime @default(now())
@@ -21,7 +22,26 @@ model User {
   
   // Relations
   orders    Order[]
+  addresses Address[]
   vendor    Vendor?  // If user is a vendor
+}
+
+model Address {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  label        String   // Home, Work, etc.
+  name         String   // Name of receiver
+  phone        String
+  addressLine1 String
+  addressLine2 String?
+  city         String
+  state        String
+  pincode      String
+  isDefault    Boolean  @default(false)
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }
 
 model Vendor {
@@ -71,6 +91,11 @@ model Order {
   total       Float
   status      String      @default("PENDING") // PENDING, PROCESSING, SHIPPED, DELIVERED, CANCELLED
   items       OrderItem[]
+  transactions Transaction[]
+  
+  subtotal    Float       @default(0)
+  discount    Float       @default(0)
+  isGhost     Boolean     @default(false)
   
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
@@ -85,3 +110,38 @@ model OrderItem {
   quantity  Int
   price     Float   // Price at time of purchase
 }
+
+// Platform-wide settings including payment gateway configuration
+model PlatformSettings {
+  id            String   @id @default(cuid())
+  key           String   @unique
+  value         String
+  activeGateway String   @default("razorpay") // razorpay | cashfree
+  description   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// Unified transaction logs for all payment gateways
+model Transaction {
+  id              String   @id @default(cuid())
+  orderId         String
+  order           Order    @relation(fields: [orderId], references: [id])
+  gateway         String   // razorpay | cashfree
+  gatewayTxnId    String   @unique
+  gatewayOrderId  String?  // Gateway-specific order ID
+  amount          Float
+  currency        String   @default("INR")
+  status          String   @default("pending") // pending | success | failed | refunded
+  paymentMethod   String?  // upi | card | netbanking | wallet
+  gatewayResponse String?  // JSON response from gateway
+  errorCode       String?
+  errorMessage    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([gateway])
+  @@index([status])
+}
+

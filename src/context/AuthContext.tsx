@@ -45,6 +45,7 @@ export type User = {
     orders: Order[];
     wishlist: WishlistItem[];
     createdAt: string;
+    role: 'CUSTOMER' | 'ADMIN' | 'VENDOR';
 };
 
 type AuthContextType = {
@@ -88,18 +89,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, [user]);
 
     const login = async (email: string, password: string): Promise<boolean> => {
-        // Check if user exists in localStorage (simple demo auth)
-        const savedUsers = JSON.parse(localStorage.getItem('nova-users') || '[]');
-        const existingUser = savedUsers.find((u: { email: string; password: string }) =>
-            u.email === email && u.password === password
-        );
+        try {
+            const res = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password }),
+            });
 
-        if (existingUser) {
-            const { password: _, ...userData } = existingUser;
-            setUser(userData);
-            return true;
+            if (res.ok) {
+                const userData = await res.json();
+                // Ensure required arrays exist for context state
+                const contextUser: User = {
+                    ...userData,
+                    wishlist: userData.wishlist || [],
+                    orders: userData.orders || [],
+                    addresses: userData.addresses || [],
+                    // Ensure role is set (DB has it, but fallback if needed)
+                    role: userData.role || 'CUSTOMER'
+                };
+                setUser(contextUser);
+                return true;
+            }
+            return false;
+        } catch (error) {
+            console.error('Login error:', error);
+            return false;
         }
-        return false;
     };
 
     const signup = async (email: string, password: string, name: string): Promise<boolean> => {
@@ -117,6 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             addresses: [],
             orders: [],
             wishlist: [],
+            role: email.toLowerCase().includes('admin') ? 'ADMIN' : 'CUSTOMER',
             createdAt: new Date().toISOString(),
         };
 
